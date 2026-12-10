@@ -41,6 +41,9 @@ int main()
 	}
 	print_pointer_value(zs, 10);
 
+	printf("Attempting to free a NULL pointer...\n");
+	tpin_free(NULL);
+
 	
 	return 0;
 }
