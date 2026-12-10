@@ -95,6 +95,11 @@ __always_inline size_t is_chunk_in_use(struct tpin_chunk *c)
 	return get_prev_in_use(chunk_at_offset(c, get_chunk_size(c)));
 }
 
+__always_inline size_t get_chunk_flags(struct tpin_chunk *c)
+{
+	return get_prev_in_use(c);
+}
+
 /* ------ HEAP INIT ------ */
 
 uintptr_t current_brk = 0;
@@ -161,11 +166,12 @@ struct tpin_chunk *chunk_from_top(size_t sz)
 	struct tpin_chunk *new_top;
 	struct tpin_chunk *new;
 
-	size_t old_size = old_top->size;
+	size_t old_size = get_chunk_size(old_top);
+	size_t flags = get_chunk_flags(old_top);
 
 	new = old_top;
 	new->size = sz;
-	new->size |= (old_size & PREV_IN_USE);
+	new->size |= flags;
 
 	new_top = (struct tpin_chunk *)((uint8_t *)heap->top + sz);
 	new_top->size = old_size - sz;
@@ -186,7 +192,7 @@ struct tpin_chunk *find_free_chunk(size_t sz)
 		current = current->next;
 		if (current == heap->free) break;
 	}
-	if (current->size < sz) return NULL;
+	if (get_chunk_size(current) < sz) return NULL;
 
 	free_chunk_remove(current);
 
@@ -213,7 +219,7 @@ void *tpin_malloc(size_t req)
 
 	if (!chunk) {
 
-		if (sz + MIN_CHUNK_SZ > heap->top->size) {
+		if (sz + MIN_CHUNK_SZ > get_chunk_size(heap->top)) {
 			// TODO: IMPLEMENT EXPAND HEAP
 			printf("Not enough memory left, heap expansion not implemented");
 			return NULL;
@@ -238,8 +244,8 @@ void tpin_free(void *mem)
 	struct tpin_chunk *prev;
 	struct tpin_chunk *next_after; //next chunk after coalescing
 
-	size_t flags = chunk->size & PREV_IN_USE;
 	size_t size = get_chunk_size(chunk);
+	size_t flags = get_chunk_flags(chunk);
 
 	bool coalesced_back = false;
 	
