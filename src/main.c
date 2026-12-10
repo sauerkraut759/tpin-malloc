@@ -33,7 +33,7 @@ __always_inline size_t align(size_t bs)
 	return (bs + (ALIGNMENT-1)) & ~(ALIGNMENT-1);
 }
 
-/* ------ STRUCTS ------ */
+/* ------ DATA STRUCTS ------ */
 
 struct tpin_chunk {
 	size_t prev_size;
@@ -54,6 +54,8 @@ struct tpin_heap {
 	struct tpin_chunk *top;
 	struct tpin_chunk *free;
 };
+
+/* ------ CHUNK STRUCT RELATED FUNCTIONS ------*/
 
 __always_inline struct tpin_chunk *chunk_at_offset(struct tpin_chunk *c, size_t offset)
 {
@@ -95,23 +97,12 @@ __always_inline size_t is_chunk_in_use(struct tpin_chunk *c)
 	return get_prev_in_use(chunk_at_offset(c, get_chunk_size(c)));
 }
 
+/* ------ HEAP INIT ------ */
+
 uintptr_t current_brk = 0;
 
 struct tpin_heap _heap= { 0 };
 struct tpin_heap *heap= &_heap;
-
-/* 
- * Add padding to requested bytes to account for chunk metadata
- * only one SIZE_SZ is added to the padding because prev_size belongs
- * to previous chunk when prev_in_use bit is set to 1.
- */
-__always_inline size_t request_to_size(size_t bs)
-{
-	return max_unsigned(MIN_CHUNK_SZ, align(bs + SIZE_SZ));
-}
-
-void free_chunk_remove(struct tpin_chunk *);
-void free_chunk_insert(struct tpin_chunk *);
 
 int malloc_init()
 {
@@ -132,6 +123,38 @@ int malloc_init()
 	heap->free = NULL;
 
 	return 0;
+}
+
+/* ------ ALLOCATION HELPER FUNCTIONS ------ */
+
+/* 
+ * Add padding to requested bytes to account for chunk metadata
+ * only one SIZE_SZ is added to the padding because prev_size belongs
+ * to previous chunk when prev_in_use bit is set to 1.
+ */
+__always_inline size_t request_to_size(size_t bs)
+{
+	return max_unsigned(MIN_CHUNK_SZ, align(bs + SIZE_SZ));
+}
+
+void free_chunk_remove(struct tpin_chunk *chunk)
+{
+	if (chunk == heap->free) {
+		heap->free = (chunk == chunk->next) ? NULL : chunk->next;
+	}
+	chunk->prev->next = chunk->next;
+	chunk->next->prev = chunk->prev;
+}
+
+void free_chunk_insert(struct tpin_chunk *chunk)
+{
+	chunk->next = (heap->free) ? heap->free->next : chunk;
+	chunk->prev = (heap->free) ? heap->free->prev : chunk;
+	if (heap->free) {
+		heap->free->next->prev = chunk;
+		heap->free->prev->next = chunk;
+	}
+	heap->free = chunk;
 }
 
 struct tpin_chunk *chunk_from_top(size_t sz)
@@ -185,59 +208,27 @@ void *tpin_malloc(size_t req)
 		if (error) return NULL;
 	}
 
-	printf("Requested bytes: %zu\n", sz);
-	printf("Returned chunk size: %zu\n", sz);
-	printf("Top address: %p\n", heap->top);
-
-	printf("Looking for suitable free chunk...\n");
-
 	//check for a suitable free chunk
 	if (heap->free) {
 		chunk = find_free_chunk(sz);
 	}
 
 	if (!chunk) {
-		printf("No suitable free chunk found, attempting to split top...\n");
 
 		if (sz + MIN_CHUNK_SZ > heap->top->size) {
 			// TODO: IMPLEMENT EXPAND HEAP
-			printf("Top size not enough for split");
+			printf("Not enough memory left, heap expansion not implemented");
 			return NULL;
 		}
 		// do top split
 		chunk = chunk_from_top(sz);
-		printf("New top address: %p\n", heap->top);
 	}
 
 	assert(chunk);
 	
-	printf("Returned chunk address: %p\n", chunk);
-
 	set_prev_in_use(chunk_at_offset(chunk, get_chunk_size(chunk)));
 
-	printf("---------------------------\n");
-
 	return chunk_to_mem(chunk);
-}
-
-void free_chunk_remove(struct tpin_chunk *chunk)
-{
-	if (chunk == heap->free) {
-		heap->free = (chunk == chunk->next) ? NULL : chunk->next;
-	}
-	chunk->prev->next = chunk->next;
-	chunk->next->prev = chunk->prev;
-}
-
-void free_chunk_insert(struct tpin_chunk *chunk)
-{
-	chunk->next = (heap->free) ? heap->free->next : chunk;
-	chunk->prev = (heap->free) ? heap->free->prev : chunk;
-	if (heap->free) {
-		heap->free->next->prev = chunk;
-		heap->free->prev->next = chunk;
-	}
-	heap->free = chunk;
 }
 
 void tpin_free(void *mem)
