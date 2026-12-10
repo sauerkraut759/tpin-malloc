@@ -231,6 +231,7 @@ void *tpin_malloc(size_t req)
 
 void tpin_free(void *mem)
 {
+	if (!mem) return;
 	struct tpin_chunk *chunk = mem_to_chunk(mem);
 	struct tpin_chunk *old_free_head = heap->free;
 	struct tpin_chunk *next;
