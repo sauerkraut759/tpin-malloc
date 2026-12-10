@@ -245,7 +245,7 @@ void tpin_free(void *mem)
 	next = chunk_at_offset(chunk, size);
 
 	/* forward coalescing */
-	if (!is_chunk_in_use(next) && next != heap->top) {
+	if (next != heap->top && !is_chunk_in_use(next)) {
 		size += get_chunk_size(next);
 		free_chunk_remove(next);
 	}
