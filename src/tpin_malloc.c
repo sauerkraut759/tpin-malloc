@@ -255,6 +255,8 @@ void tpin_free(void *mem)
 		prev = (struct tpin_chunk *) ((uint8_t *)chunk - chunk->prev_size);
 		size += get_chunk_size(prev);
 
+		flags |= prev->size & PREV_IN_USE;
+
 		chunk = prev;
 		coalesced_back = true;
 	}
