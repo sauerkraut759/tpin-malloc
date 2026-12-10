@@ -146,11 +146,11 @@ void free_chunk_remove(struct tpin_chunk *chunk)
 
 void free_chunk_insert(struct tpin_chunk *chunk)
 {
-	chunk->next = (heap->free) ? heap->free->next : chunk;
+	chunk->next = (heap->free) ? heap->free : chunk;
 	chunk->prev = (heap->free) ? heap->free->prev : chunk;
 	if (heap->free) {
-		heap->free->next->prev = chunk;
-		heap->free->prev->next = chunk;
+		heap->free->prev = chunk;
+		chunk->prev->next = chunk;
 	}
 	heap->free = chunk;
 }
