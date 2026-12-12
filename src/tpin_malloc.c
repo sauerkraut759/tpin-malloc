@@ -201,6 +201,10 @@ struct tpin_chunk *find_free_chunk(size_t sz)
 
 void *tpin_malloc(size_t req)
 {
+	// check for overflow
+	assert(req + SIZE_SZ > req);
+	if (req + SIZE_SZ < req) return NULL;
+
 	size_t sz = request_to_size(req);
 	struct tpin_chunk *chunk = NULL; // valid chunk for request
 
