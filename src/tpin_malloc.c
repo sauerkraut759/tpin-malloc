@@ -31,6 +31,11 @@ __always_inline size_t align(size_t bs)
 	return (bs + (ALIGNMENT-1)) & ~(ALIGNMENT-1);
 }
 
+__always_inline bool is_aligned(size_t ptr)
+{
+	return (ptr & (ALIGNMENT-1)) == 0;
+}
+
 /* ------ DATA STRUCTS ------ */
 
 struct tpin_chunk {
@@ -241,12 +246,19 @@ void *tpin_malloc(size_t req)
 
 void tpin_free(void *mem)
 {
+	// NULL pointer check
 	if (!mem) return;
+	// Alignment check
+	if (!is_aligned(mem)) return;
+
 	struct tpin_chunk *chunk = mem_to_chunk(mem);
-	struct tpin_chunk *old_free_head = heap->free;
 	struct tpin_chunk *next;
 	struct tpin_chunk *prev;
 	struct tpin_chunk *next_after; //next chunk after coalescing
+
+	// TODO: Check if mem belongs to the heap
+	// Double free check
+	if (!is_chunk_in_use(chunk)) return;
 
 	size_t size = get_chunk_size(chunk);
 	size_t flags = get_chunk_flags(chunk);
