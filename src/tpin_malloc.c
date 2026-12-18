@@ -31,9 +31,9 @@ __always_inline size_t align(size_t bs)
 	return (bs + (ALIGNMENT-1)) & ~(ALIGNMENT-1);
 }
 
-__always_inline bool is_aligned(size_t ptr)
+__always_inline bool is_aligned(const void *ptr)
 {
-	return (ptr & (ALIGNMENT-1)) == 0;
+	return ((uintptr_t)ptr & (ALIGNMENT-1)) == 0;
 }
 
 /* ------ DATA STRUCTS ------ */
