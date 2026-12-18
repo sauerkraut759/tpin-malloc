@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <unistd.h>
 #include <stdbool.h>
+#include <sys/mman.h>
 
 /* ------ ALLOCATOR PARAMETERS ------ */
 
@@ -107,22 +108,27 @@ __always_inline size_t get_chunk_flags(struct tpin_chunk *c)
 
 /* ------ HEAP INIT ------ */
 
-uintptr_t current_brk = 0;
+// uintptr_t current_brk = 0;
 
 struct tpin_heap _heap= { 0 };
 struct tpin_heap *heap= &_heap;
 
 int malloc_init()
 {
+	void *mem = mmap(NULL, MIN_CAPACITY, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+	if(mem == MAP_FAILED) return 1;
+
+	/*
 	void *old_brk = sbrk(MIN_CAPACITY);
 	if(old_brk == SBRK_FAILURE) return 1;
 
 	current_brk = (uintptr_t) ((uint8_t *)old_brk + MIN_CAPACITY);
+	*/
 
 	heap->size = MIN_CAPACITY;
 
 	//Set initial top
-	struct tpin_chunk *top = (struct tpin_chunk *)old_brk;
+	struct tpin_chunk *top = (struct tpin_chunk *) mem;
 
 	top->size = MIN_CAPACITY;
 	top->next = top->prev = NULL;
